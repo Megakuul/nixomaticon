@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"crypto/sha1"
 	"crypto/tls"
 	"encoding/binary"
@@ -10,7 +11,11 @@ import (
 	"net"
 	"os"
 	"strings"
+	"time"
 )
+
+// dialTimeout covers TCP connect plus TLS handshake of the tunnel.
+const dialTimeout = 20 * time.Second
 
 // Tunnel is a raw TLS connection to the VPN server speaking the SonicWALL
 // PPP-over-SSL framing protocol: each PPP packet is preceded by a 4-byte
@@ -60,8 +65,13 @@ func formatFingerprint(raw []byte) string {
 
 // DialTunnel opens a TLS connection to host:port, sends the SonicWALL
 // CONNECT-style tunnel handshake headers, then returns a ready Tunnel.
-func DialTunnel(host string, port int, sessionID string, tlsCfg *tls.Config, maxLine int) (*Tunnel, error) {
-	conn, err := tls.Dial("tcp", fmt.Sprintf("%s:%d", host, port), tlsCfg)
+func DialTunnel(ctx context.Context, host string, port int, sessionID string, tlsCfg *tls.Config, maxLine int) (*Tunnel, error) {
+	// Bounded and cancellable, so an unreachable server ends the attempt
+	// (and lets the reconnect loop back off) instead of hanging in connect.
+	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
+	defer cancel()
+	dialer := tls.Dialer{Config: tlsCfg}
+	conn, err := dialer.DialContext(ctx, "tcp", fmt.Sprintf("%s:%d", host, port))
 	if err != nil {
 		return nil, fmt.Errorf("TLS dial: %w", err)
 	}

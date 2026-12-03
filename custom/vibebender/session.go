@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 	"net/http/cookiejar"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -40,15 +42,29 @@ type NXSession struct {
 	srvOptions map[string]string
 	routes     []string
 	device     string
+	// loggedIn says the cookie jar holds a login the server accepted. It
+	// survives Run so the next Run can resume instead of logging in again.
+	loggedIn bool
+	// cameUp is set once pppd reported a working link in the current Run.
+	cameUp atomic.Bool
 }
+
+// sessionRefused means the server answered but will not hand out a tunnel for
+// the current login (expired or logged out), as opposed to not being reachable.
+type sessionRefused struct{ msg string }
+
+func (e *sessionRefused) Error() string { return e.msg }
+
+// requestTimeout bounds every HTTP request to the server, so a connection
+// that silently died cannot park the reconnect loop forever.
+const requestTimeout = 30 * time.Second
 
 func NewNXSession(cfg *Config, prompt PromptFunc, onUp ConnectedFunc) *NXSession {
 	return &NXSession{cfg: cfg, prompt: prompt, onUp: onUp}
 }
 
-// Run blocks until the session ends; cancelling ctx disconnects.
-func (s *NXSession) Run(ctx context.Context) error {
-	s.ctx = ctx
+// setup creates the HTTP client and DNS manager shared by all runs.
+func (s *NXSession) setup() error {
 	tlsCfg, err := MakeTLSConfig(s.cfg)
 	if err != nil {
 		return err
@@ -58,25 +74,92 @@ func (s *NXSession) Run(ctx context.Context) error {
 
 	jar, _ := cookiejar.New(nil)
 	s.client = &http.Client{
-		Jar: jar,
+		Jar:     jar,
+		Timeout: requestTimeout,
 		Transport: &http.Transport{
 			TLSClientConfig: tlsCfg,
 		},
 	}
+	return nil
+}
 
-	slog.Info("logging in...")
-	if err := s.login(s.cfg.Username, s.cfg.Password, s.cfg.Domain, nil); err != nil {
-		return err
+// Run blocks until the session ends; cancelling ctx disconnects. It can be
+// called again after a drop: the previous login is then resumed, so a
+// reconnect needs no new 2FA code while the server still knows the session.
+// Call Close once no further Run will follow.
+func (s *NXSession) Run(ctx context.Context) error {
+	s.ctx = ctx
+	s.device = ""
+	s.cameUp.Store(false)
+	if s.client == nil {
+		if err := s.setup(); err != nil {
+			return err
+		}
 	}
-	defer s.logout()
 
-	slog.Info("starting session...")
-	if err := s.startSession(); err != nil {
+	resumed, err := s.establish()
+	if err != nil {
 		return err
 	}
 
 	slog.Info("dialing tunnel...")
-	return s.tunnel()
+	err = s.tunnel()
+	if resumed && !s.cameUp.Load() && ctx.Err() == nil {
+		// The server still listed the session but the tunnel never came up:
+		// do not resume this login a second time.
+		slog.Info("resumed session did not come up, next attempt logs in again")
+		s.forget()
+	}
+	return err
+}
+
+// establish fetches fresh tunnel options. It resumes the login of a previous
+// Run when there is one and only logs in again (password, 2FA) once the server
+// refuses it. A server that cannot be reached leaves the login untouched.
+func (s *NXSession) establish() (resumed bool, err error) {
+	if s.loggedIn {
+		slog.Info("resuming session...")
+		err := s.startSession()
+		if err == nil && s.srvOptions["SessionId"] == "" && len(s.routes) == 0 {
+			// An expired login gets a login page instead of tunnel options.
+			err = &sessionRefused{"no tunnel options in response"}
+		}
+		if err == nil {
+			return true, nil
+		}
+		var refused *sessionRefused
+		if !errors.As(err, &refused) {
+			return false, err
+		}
+		slog.Info("session cannot be resumed, logging in again", "reason", err)
+		s.forget()
+	}
+
+	slog.Info("logging in...")
+	if err := s.login(s.cfg.Username, s.cfg.Password, s.cfg.Domain, nil); err != nil {
+		return false, err
+	}
+	s.loggedIn = true
+
+	slog.Info("starting session...")
+	return false, s.startSession()
+}
+
+// forget drops the current login so the next establish starts from scratch.
+func (s *NXSession) forget() {
+	if !s.loggedIn {
+		return
+	}
+	s.logout()
+	s.loggedIn = false
+	s.client.Jar, _ = cookiejar.New(nil)
+}
+
+// Close logs out of the server. The session must not be running.
+func (s *NXSession) Close() {
+	if s.client != nil {
+		s.forget()
+	}
 }
 
 func (s *NXSession) baseURL() string {
@@ -211,7 +294,10 @@ func (s *NXSession) startSession() error {
 	defer resp.Body.Close()
 
 	if msg := neMessage(resp); msg != "" {
-		return fmt.Errorf("server error: %s", msg)
+		return &sessionRefused{"server error: " + msg}
+	}
+	if resp.StatusCode >= 400 {
+		return &sessionRefused{"server error: " + resp.Status}
 	}
 
 	srvOptions := make(map[string]string)
@@ -272,24 +358,25 @@ func (s *NXSession) tunnel() error {
 		authKey = s.srvOptions["SessionId"]
 	}
 
-	pppSess := NewPPPSession(s.cfg, authKey, s.tlsCfg, s.postConnect)
-	if err := pppSess.Run(s.ctx); err != nil {
-		return err
-	}
-
-	// Clean up DNS after pppd exits.
-	if s.dns != nil && s.device != "" {
-		if err := s.dns.Remove(s.device); err != nil {
-			slog.Warn("DNS removal failed", "error", err)
+	// Clean up DNS once pppd is gone, also when it died with an error: a dead
+	// tunnel's nameservers left in place stall every lookup on the machine.
+	defer func() {
+		if s.dns != nil && s.device != "" {
+			if err := s.dns.Remove(s.device); err != nil {
+				slog.Warn("DNS removal failed", "error", err)
+			}
 		}
-	}
-	return nil
+	}()
+
+	pppSess := NewPPPSession(s.cfg, authKey, s.tlsCfg, s.postConnect)
+	return pppSess.Run(s.ctx)
 }
 
 // postConnect is called by PPPSession once pppd establishes the link and
 // reports the remote gateway address and local interface name.
 func (s *NXSession) postConnect(gateway, device string) {
 	s.device = device
+	s.cameUp.Store(true)
 	s.setupRoutes(gateway)
 	servers := serversFromOptions(s.srvOptions)
 	if s.dns != nil {

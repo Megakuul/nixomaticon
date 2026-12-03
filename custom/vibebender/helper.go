@@ -63,8 +63,24 @@ func emitState(state string, err error) {
 // sessionRunner runs one VPN session until it ends or ctx is cancelled.
 type sessionRunner func(ctx context.Context, cfg *Config, prompt PromptFunc, onUp ConnectedFunc) error
 
-func realSession(ctx context.Context, cfg *Config, prompt PromptFunc, onUp ConnectedFunc) error {
-	return NewNXSession(cfg, prompt, onUp).Run(ctx)
+// realRunner keeps one NXSession across reconnect attempts, so a dropped
+// tunnel resumes its login instead of asking for the password and a 2FA code
+// again. end logs out and must be called once the helper is done.
+func realRunner() (run sessionRunner, end func()) {
+	var s *NXSession
+	run = func(ctx context.Context, cfg *Config, prompt PromptFunc, onUp ConnectedFunc) error {
+		if s == nil {
+			s = NewNXSession(cfg, prompt, onUp)
+		}
+		s.onUp = onUp
+		return s.Run(ctx)
+	}
+	end = func() {
+		if s != nil {
+			s.Close()
+		}
+	}
+	return run, end
 }
 
 // A session that stayed up this long resets the reconnect backoff.
@@ -96,13 +112,15 @@ func serveHelper(in io.Reader, out io.Writer, fake bool) int {
 	emitMu.Unlock()
 	slog.SetDefault(slog.New(&eventHandler{level: slog.LevelDebug}))
 
-	run := realSession
-	if fake {
-		run = fakeSession
-	} else if os.Geteuid() != 0 {
-		emitState("error", errors.New("helper must run as root"))
-		return 1
+	run, end := sessionRunner(fakeSession), func() {}
+	if !fake {
+		if os.Geteuid() != 0 {
+			emitState("error", errors.New("helper must run as root"))
+			return 1
+		}
+		run, end = realRunner()
 	}
+	defer end()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

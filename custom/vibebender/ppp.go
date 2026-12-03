@@ -75,9 +75,10 @@ func (p *PPPSession) Run(ctx context.Context) error {
 	pts.Close() // parent does not need the slave end
 
 	// Connect the SSL tunnel.
-	tunnel, err := DialTunnel(p.cfg.Server, p.cfg.Port, p.authKey, p.tlsCfg, p.cfg.MaxLine)
+	tunnel, err := DialTunnel(ctx, p.cfg.Server, p.cfg.Port, p.authKey, p.tlsCfg, p.cfg.MaxLine)
 	if err != nil {
 		cmd.Process.Kill()
+		cmd.Wait() // reap it; retries would otherwise pile up zombies
 		ptm.Close()
 		return fmt.Errorf("tunnel connect: %w", err)
 	}

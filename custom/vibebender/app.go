@@ -123,8 +123,28 @@ func (a *App) relay(r io.Reader) {
 	for s.Scan() {
 		var e event
 		if json.Unmarshal(s.Bytes(), &e) == nil {
+			if e.Event == "prompt" {
+				a.attention(e.Msg)
+			}
 			a.emit(e)
 		}
+	}
+}
+
+// attention brings a 2FA prompt to the user. A reconnect can ask for a code
+// long after they stopped looking at the window, and the VPN stays down until
+// it is answered.
+func (a *App) attention(msg string) {
+	if a.ctx != nil {
+		runtime.WindowUnminimise(a.ctx)
+		runtime.WindowShow(a.ctx)
+	}
+	if path, err := exec.LookPath("notify-send"); err == nil {
+		if msg == "" {
+			msg = "Enter your one-time code to reconnect."
+		}
+		go exec.Command(path, "-a", "Vibebender", "-i", "network-vpn", "-u", "critical",
+			"VPN needs a code", msg).Run()
 	}
 }
 

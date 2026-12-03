@@ -30,6 +30,11 @@
         nativeBuildInputs = with pkgs; [pkg-config wrapGAppsHook3 copyDesktopItems];
         buildInputs = with pkgs; [gtk3 webkitgtk_4_1];
 
+        # notify-send announces a 2FA prompt that shows up during a reconnect.
+        preFixup = ''
+          gappsWrapperArgs+=(--prefix PATH : ${pkgs.libnotify}/bin)
+        '';
+
         desktopItems = [
           (pkgs.makeDesktopItem {
             name = "vibebender";
