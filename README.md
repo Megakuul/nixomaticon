@@ -5,8 +5,8 @@
 | Path | What |
 | --- | --- |
 | `profile.nix` | your username, git identity, teleport proxy |
-| `modules/` | beastos home modules, `fedora.nix` (non-NixOS glue), `informaticon/` (voiper, vibebender) |
-| `custom/voiper`, `custom/vibebender` | vendored sources (plain files in this repo), built on every switch |
+| `modules/` | beastos home modules, `fedora.nix` (non-NixOS glue), `informaticon/` (xyws softphone, vibebender) |
+| `custom/vibebender` | vendored sources (plain files in this repo), built on every switch |
 | `bootstrap.sh` | one-time root setup |
 
 ## 1. Install Fedora (with LUKS)
@@ -60,18 +60,17 @@ make switch     # apply local changes (also rebuilds custom/* from your working 
 - A new Fedora release: `sudo dnf system-upgrade download --releasever=<N+1> && sudo dnf system-upgrade reboot`.
 - `make switch` (and so `update`/`upgrade`) also refreshes the GPU drivers in `/run/opengl-driver` when Mesa changed, asking for sudo only then (`make gpu` alone does just that).
 - nixpkgs follows kiwi-shell's pin (one nixpkgs for everything): kiwi's Hyprland plugin must match the compositor, and mixed nixpkgs break glibc.
-- voiper keeps its own `flake.lock` (vendor and pnpm hashes): update it in `custom/voiper` with `nix flake update` when you want it.
+- xyws comes from the private `github.com/informaticon/dev.tool.limo.xyws` over SSH (needs the GitHub key from step 3); `nix flake update xyws` pulls its latest commit. It starts with Hyprland.
 - Language toolchains and dev tools (go, rust, node, kubectl, cloud CLIs, ...) are not installed globally: put them in the project's dev flake and use direnv.
 - If an update breaks a package, remove it from `modules/packages/*` (that's how penpot and frog left).
 
-## Develop voiper / vibebender
+## Develop vibebender
 
-Both use direnv and `nix develop`. Changes go live on the next `make switch`, no commit needed.
+It uses direnv and `nix develop`. Changes go live on the next `make switch`, no commit needed.
 
 ```sh
-make dev-voiper        # wails dev with live reload
 make dev-vibebender    # vibebender UI against a simulated VPN (no root; drops every 30s)
-make test              # both test suites
-make check             # tests + vet + nix flake check for both
+make test              # test suite
+make check             # tests + vet + nix flake check
 ```
-Inside each project, `make` targets and `AGENTS.md` describe the details (e.g. `make dev` = vibebender against the real SonicWall).
+Inside the project, `make` targets and `AGENTS.md` describe the details (e.g. `make dev` = vibebender against the real SonicWall).

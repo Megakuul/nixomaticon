@@ -32,8 +32,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # SwyxWare softphone. Private repo: fetched over SSH with your GitHub key
+    # (see modules/packages/advanced/git.nix).
+    xyws = {
+      url = "git+ssh://git@github.com/informaticon/dev.tool.limo.xyws";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # In-house projects, vendored into ./custom.
-    voiper.url = "path:./custom/voiper";
     vibebender = {
       url = "path:./custom/vibebender";
       inputs.nixpkgs.follows = "nixpkgs";

@@ -158,22 +158,6 @@
         "type": "github"
       }
     },
-    "nixpkgs_2": {
-      "locked": {
-        "lastModified": 1791260994,
-        "narHash": "sha256-Miqqk/ammqnTUxaoCyvtwoPeLbI1ksFyLxi/CazZpWY=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "151fa4e8ddfdd8dd25d945ad94ed54a13de9f6e4",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "nixos-unstable",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
     "root": {
       "inputs": {
         "home-manager": "home-manager",
@@ -186,8 +170,8 @@
         "selimbar": "selimbar",
         "slimmer-icons": "slimmer-icons",
         "vibebender": "vibebender",
-        "voiper": "voiper",
-        "whitesur-src": "whitesur-src"
+        "whitesur-src": "whitesur-src",
+        "xyws": "xyws"
       }
     },
     "selimbar": {
@@ -243,20 +227,6 @@
       },
       "parent": []
     },
-    "voiper": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_2"
-      },
-      "locked": {
-        "path": "./custom/voiper",
-        "type": "path"
-      },
-      "original": {
-        "path": "./custom/voiper",
-        "type": "path"
-      },
-      "parent": []
-    },
     "whitesur-src": {
       "flake": false,
       "locked": {
@@ -271,6 +241,26 @@
         "owner": "vinceliuice",
         "repo": "WhiteSur-icon-theme",
         "type": "github"
+      }
+    },
+    "xyws": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797860907,
+        "narHash": "sha256-4fxCJjhAX6or9FQsCg6MyGsoJpCAZSJb/zFZZVpWUE8=",
+        "ref": "refs/heads/main",
+        "rev": "888c71c690481dbb14bc4ff82adee1c61bb548e2",
+        "revCount": 17,
+        "type": "git",
+        "url": "ssh://git@github.com/informaticon/dev.tool.limo.xyws"
+      },
+      "original": {
+        "type": "git",
+        "url": "ssh://git@github.com/informaticon/dev.tool.limo.xyws"
       }
     }
   },

@@ -47,11 +47,13 @@ in {
 
       # nvim sets the in_editor user var (see config/nvim/lua/mappings.lua);
       # there ctrl+hjkl reach nvim itself instead of the arrow keys below, so
-      # they switch splits (NvChad's <C-hjkl>).
-      map --when-focus-on var:in_editor ctrl+h
-      map --when-focus-on var:in_editor ctrl+j
-      map --when-focus-on var:in_editor ctrl+k
-      map --when-focus-on var:in_editor ctrl+l
+      # they switch splits (NvChad's <C-hjkl>). Match the value explicitly:
+      # a bare `var:in_editor` also matches a var that is set but empty, which
+      # would leave the shell without the arrow mappings after nvim exits.
+      map --when-focus-on var:in_editor=^1$ ctrl+h
+      map --when-focus-on var:in_editor=^1$ ctrl+j
+      map --when-focus-on var:in_editor=^1$ ctrl+k
+      map --when-focus-on var:in_editor=^1$ ctrl+l
     '';
 
     settings = {

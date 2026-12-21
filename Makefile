@@ -1,4 +1,4 @@
-.PHONY: switch gpu upgrade update check dev-voiper dev-vibebender test
+.PHONY: switch gpu upgrade update check dev-vibebender test
 
 # Apply the config (packages, dotfiles, desktop, custom/* builds).
 # --no-nom: nix-output-monitor can't parse Determinate Nix's newer log format.
@@ -29,14 +29,9 @@ update:
 check:
 	nix flake check path:$(CURDIR)
 	cd custom/vibebender && nix develop path:. -c make check
-	cd custom/voiper && nix develop path:. -c make check
 
 test:
 	cd custom/vibebender && nix develop path:. -c make test
-	cd custom/voiper && nix develop path:. -c make test
-
-dev-voiper:
-	cd custom/voiper && nix develop path:. -c make dev-voiper
 
 dev-vibebender:
 	cd custom/vibebender && nix develop path:. -c make dev-fake
