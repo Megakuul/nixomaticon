@@ -277,7 +277,6 @@ in {
           "match:class .*, match:float 1, center 1"
 
           "match:class ^(peazip)$, float 1"
-          "match:class ^(vibebender)$, float 1"
           "match:class ^(nemo)$, float 1"
           "match:class ^(vlc)$, float 1"
           "match:class ^(org.gnome.NautilusPreviewer)$, float 1"

@@ -39,9 +39,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # In-house projects, vendored into ./custom.
+    # SonicWall NetExtender CLI.
     vibebender = {
-      url = "path:./custom/vibebender";
+      url = "github:megakuul/vibebender";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

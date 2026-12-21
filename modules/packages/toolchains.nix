@@ -1,5 +1,5 @@
 # Language toolchains (go, rust, node, python, c/c++, ocaml, flutter, ...)
-# come from each project's dev flake via direnv, e.g. custom/vibebender. Language
+# come from each project's dev flake via direnv. Language
 # servers and formatters for neovim live in advanced/nvim.nix.
 {pkgs, ...}: {
   home.packages = with pkgs; [

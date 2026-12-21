@@ -11,7 +11,6 @@ in {
   config = lib.mkIf config.beast.nixomaticon {
     home.packages = [
       inputs.xyws.packages.${system}.default # softphone
-      # developed in-house under ./custom
       inputs.vibebender.packages.${system}.default # replaces nxbender
     ];
 

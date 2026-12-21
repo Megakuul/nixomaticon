@@ -85,7 +85,7 @@ in {
   };
   home.sessionVariables.GTK_IM_MODULE = "simple"; # fixes gtk dead-key issues
 
-  # pkexec prompts (vibebender) need an agent inside Hyprland
+  # pkexec prompts need an agent inside Hyprland
   services.hyprpolkitagent = {
     enable = true;
     package = hyprpolkitagent;

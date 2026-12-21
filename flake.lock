@@ -218,14 +218,18 @@
         ]
       },
       "locked": {
-        "path": "./custom/vibebender",
-        "type": "path"
+        "lastModified": 1797862295,
+        "narHash": "sha256-EHuhn/BQS44LmtNZB467/JuJZbshCuE8Owe6kqpJY0I=",
+        "owner": "megakuul",
+        "repo": "vibebender",
+        "rev": "3b09dbb70aaffc4de488ecec3bf28b3b636b765b",
+        "type": "github"
       },
       "original": {
-        "path": "./custom/vibebender",
-        "type": "path"
-      },
-      "parent": []
+        "owner": "megakuul",
+        "repo": "vibebender",
+        "type": "github"
+      }
     },
     "whitesur-src": {
       "flake": false,

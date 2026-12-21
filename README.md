@@ -1,12 +1,11 @@
 # Nixomaticon ❄️
 
-[beastos](https://github.com/megakuul/beastos)' home-manager setup, running on Fedora Workstation. Home-manager owns the desktop (Hyprland, kiwi-shell, theming), all apps and toolchains, and the in-house projects in `custom/`. Fedora keeps the kernel, drivers, LUKS, systemd services and a few packages listed in `bootstrap.sh`.
+[beastos](https://github.com/megakuul/beastos)' home-manager setup, running on Fedora Workstation. Home-manager owns the desktop (Hyprland, kiwi-shell, theming), all apps and toolchains. Fedora keeps the kernel, drivers, LUKS, systemd services and a few packages listed in `bootstrap.sh`.
 
 | Path | What |
 | --- | --- |
 | `profile.nix` | your username, git identity, teleport proxy |
 | `modules/` | beastos home modules, `fedora.nix` (non-NixOS glue), `informaticon/` (xyws softphone, vibebender) |
-| `custom/vibebender` | vendored sources (plain files in this repo), built on every switch |
 | `bootstrap.sh` | one-time root setup |
 
 ## 1. Install Fedora (with LUKS)
@@ -54,7 +53,7 @@ Add `github.pub` and `codeberg.pub` to your GitHub/Codeberg accounts (and `signi
 ```sh
 make upgrade    # dnf, flatpaks, firmware, Nix itself, fresh pins for all inputs, switch
 make update     # only nix side: nix flake update + switch (nvd shows the diff)
-make switch     # apply local changes (also rebuilds custom/* from your working tree)
+make switch     # apply local changes
 ```
 
 - A new Fedora release: `sudo dnf system-upgrade download --releasever=<N+1> && sudo dnf system-upgrade reboot`.
@@ -63,14 +62,3 @@ make switch     # apply local changes (also rebuilds custom/* from your working 
 - xyws comes from the private `github.com/informaticon/dev.tool.limo.xyws` over SSH (needs the GitHub key from step 3); `nix flake update xyws` pulls its latest commit. It starts with Hyprland.
 - Language toolchains and dev tools (go, rust, node, kubectl, cloud CLIs, ...) are not installed globally: put them in the project's dev flake and use direnv.
 - If an update breaks a package, remove it from `modules/packages/*` (that's how penpot and frog left).
-
-## Develop vibebender
-
-It uses direnv and `nix develop`. Changes go live on the next `make switch`, no commit needed.
-
-```sh
-make dev-vibebender    # vibebender UI against a simulated VPN (no root; drops every 30s)
-make test              # test suite
-make check             # tests + vet + nix flake check
-```
-Inside the project, `make` targets and `AGENTS.md` describe the details (e.g. `make dev` = vibebender against the real SonicWall).
